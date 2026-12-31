@@ -65,6 +65,8 @@
 
   function close() {
     if (!ov) return;
+    // 第十九轮：定制浮层里（手机端）的默认背景音乐在关闭浮层时一并停掉，避免与首页音乐重叠
+    try { var w = frame && frame.contentWindow; if (w && w.__mcDraftMusicStop) w.__mcDraftMusicStop(); } catch (e) {}
     ov.style.opacity = '0';
     ov.style.transform = 'translateY(18px)';
     document.documentElement.style.overflow = '';
