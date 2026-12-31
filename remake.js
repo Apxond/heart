@@ -6,7 +6,10 @@
     return typeof window.__mcStaticShareUrl === 'function' || !!document.querySelector('script[src*="static-bridge"]');
   }
   function makerUrl() {
-    return (isStatic() ? 'heart.html' : '/heart') + '?remake=1';
+    // 第二十轮：静态站给 iframe 地址带上构建版本号，绕开 GitHub Pages 对 heart.html 约 10 分钟的缓存，
+    // 避免手机拿到旧版 heart.html / 旧版 heart-maker.js（旧版没有手机端默认音乐逻辑）。
+    var v = (isStatic() && window.__mcBuild) ? '&v=' + encodeURIComponent(window.__mcBuild) : '';
+    return (isStatic() ? 'heart.html' : '/heart') + '?remake=1' + v;
   }
   function build() {
     ov = document.createElement('div');
@@ -67,6 +70,8 @@
     if (!ov) return;
     // 第十九轮：定制浮层里（手机端）的默认背景音乐在关闭浮层时一并停掉，避免与首页音乐重叠
     try { var w = frame && frame.contentWindow; if (w && w.__mcDraftMusicStop) w.__mcDraftMusicStop(); } catch (e) {}
+    // 第二十轮：浮层打开期间若首页那只 audio 被用来给预览放歌，关闭时先停下，再按打开前的状态恢复
+    try { if (window.__mcPreviewMusicStop) window.__mcPreviewMusicStop(); } catch (e) {}
     ov.style.opacity = '0';
     ov.style.transform = 'translateY(18px)';
     document.documentElement.style.overflow = '';
@@ -84,4 +89,25 @@
 
   window.__mcOpenRemake = function () { open(); return true; };
   window.__mcCloseRemake = close;
+  // 第二十轮：手机端在定制浮层（iframe）里点「应用并重播」时，由 iframe 调用这里，
+  // 直接用首页那只已经通过用户手势解锁、刚刚还在播放的 audio 元素出声，避免 iframe 内新建音频被手机浏览器拦截。
+  window.__mcPreviewMusicStart = function (reset) {
+    var a = window.__mcAudio;
+    if (!a) return false;
+    try {
+      a.loop = true;
+      a.muted = false;
+      if (reset) { try { a.currentTime = 0; } catch (e) {} }
+      var pr = a.play();
+      if (pr && pr.catch) pr.catch(function () {});
+      return true;
+    } catch (e) { return false; }
+  };
+  window.__mcPreviewMusicStop = function () {
+    var a = window.__mcAudio;
+    if (!a) return;
+    try {
+      if (!a.paused) { if (window.GiftPlayback) window.GiftPlayback.pause(a); else a.pause(); }
+    } catch (e) {}
+  };
 })();
